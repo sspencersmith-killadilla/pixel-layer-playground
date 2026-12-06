@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Editor architecture
+
+- All editor state lives in `src/store/useEditorStore.ts` (zustand) with its types in `src/types/editor.ts`; components never keep document state locally. Why: undo/redo snapshots must capture every document change.
+- Every document change goes through a store action that calls `record()`, with a `coalesce` key for continuous input (sliders, typing). Why: one gesture should be one undo step.
+- Konva and react-konva are imported only under `src/components/editor/` (loaded lazily behind `<ClientOnly>` from `src/routes/index.tsx`); `src/types`, `src/store` and `src/lib/editor` use type-only Konva imports at most. Why: Konva needs the browser and must not be evaluated during SSR.
+- Pure math and layer construction live in `src/lib/editor/` (`geometry.ts`, `layerFactory.ts`) and are covered by `src/test/editor-store.test.ts`. Why: fit, zoom, crop and history rules stay testable without a canvas.
+- Export renders the content Konva layer registered in `src/lib/editor/stageRegistry.ts`, never the whole stage. Why: the checkerboard and editing handles must not appear in exported files.
+- Canvas UI colors are read from the CSS tokens in `src/styles.css` via `canvas/canvasTheme.ts`. Why: the canvas chrome must match the design tokens instead of hard-coding colors.

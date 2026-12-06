@@ -40,6 +40,22 @@ function StatusBar() {
   );
 }
 
+function BusyOverlay() {
+  const busy = useEditorStore((state) => state.busy);
+  if (!busy) return null;
+  return (
+    <div
+      role="status"
+      className="absolute inset-0 flex items-center justify-center bg-scrim"
+    >
+      <p className="flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm text-foreground">
+        <span className="size-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        {busy}
+      </p>
+    </div>
+  );
+}
+
 function Notice() {
   const notice = useEditorStore((state) => state.notice);
   const setNotice = useEditorStore((state) => state.setNotice);
@@ -63,7 +79,10 @@ function Notice() {
 
 export default function EditorApp() {
   useEditorShortcuts();
-  const isEmpty = useEditorStore((state) => state.layers.length === 0);
+  // The brush can start on an empty canvas, so the prompt must not cover it.
+  const isEmpty = useEditorStore(
+    (state) => state.layers.length === 0 && state.activeTool !== "brush",
+  );
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -76,6 +95,7 @@ export default function EditorApp() {
             {isEmpty && <EmptyState />}
             <StatusBar />
             <Notice />
+            <BusyOverlay />
           </main>
         </div>
         <Inspector />

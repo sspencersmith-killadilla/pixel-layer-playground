@@ -1,10 +1,17 @@
-import { Copy, Scissors, Trash2, WandSparkles, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Copy, Layers2, Scissors, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { applyLasso, removeBackground } from "@/lib/editor/imageActions";
+import { cutOutSubjectWithAi } from "@/lib/backgroundRemoval.functions";
+import {
+  addDrawingLayer,
+  applyLasso,
+  removeBackground,
+  removeBackgroundWithAi,
+} from "@/lib/editor/imageActions";
 import { useEditorStore } from "@/store/useEditorStore";
 
-import { PanelSection, SliderRow } from "../controls";
+import { ColorField, PanelSection, SliderRow } from "../controls";
 
 function ActionButton({
   onClick,
@@ -81,32 +88,47 @@ export function WandSection() {
   const contiguous = useEditorStore((state) => state.toolSettings.wandContiguous);
   const setToolSettings = useEditorStore((state) => state.setToolSettings);
 
+  const busy = useEditorStore((state) => state.busy !== null);
+  const cutOut = useServerFn(cutOutSubjectWithAi);
+
   return (
-    <PanelSection title="Remove background">
-      <ActionButton primary onClick={() => void removeBackground(null)}>
-        <WandSparkles />
-        Remove background
-      </ActionButton>
-      <p className="text-xs text-muted-foreground">
-        Works best on plain backgrounds. You can also click any color on the image to remove it.
-      </p>
-      <SliderRow
-        label="Tolerance"
-        value={tolerance}
-        min={1}
-        max={100}
-        onChange={(value) => setToolSettings({ wandTolerance: value })}
-      />
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
-        <input
-          type="checkbox"
-          checked={contiguous}
-          onChange={(event) => setToolSettings({ wandContiguous: event.target.checked })}
-          className="size-3.5 accent-primary"
+    <>
+      <PanelSection title="AI background removal">
+        <ActionButton primary disabled={busy} onClick={() => void removeBackgroundWithAi(cutOut)}>
+          <Sparkles />
+          {busy ? "Working…" : "Remove background with AI"}
+        </ActionButton>
+        <p className="text-xs text-muted-foreground">
+          For people, products and busy scenes. Takes up to a minute and uses AI credits.
+        </p>
+      </PanelSection>
+      <PanelSection title="Remove by color">
+        <ActionButton onClick={() => void removeBackground(null)}>
+          <WandSparkles />
+          Remove plain background
+        </ActionButton>
+        <p className="text-xs text-muted-foreground">
+          Instant, best on plain backgrounds. You can also click any color on the image to remove
+          it.
+        </p>
+        <SliderRow
+          label="Tolerance"
+          value={tolerance}
+          min={1}
+          max={100}
+          onChange={(value) => setToolSettings({ wandTolerance: value })}
         />
-        Only remove connected areas when clicking
-      </label>
-    </PanelSection>
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+          <input
+            type="checkbox"
+            checked={contiguous}
+            onChange={(event) => setToolSettings({ wandContiguous: event.target.checked })}
+            className="size-3.5 accent-primary"
+          />
+          Only remove connected areas when clicking
+        </label>
+      </PanelSection>
+    </>
   );
 }
 
@@ -134,6 +156,53 @@ export function EraserSection() {
         format={(value) => `${Math.round(value)}%`}
         onChange={(value) => setToolSettings({ eraserSoftness: value })}
       />
+    </PanelSection>
+  );
+}
+
+export function BrushSection() {
+  const settings = useEditorStore((state) => state.toolSettings);
+  const setToolSettings = useEditorStore((state) => state.setToolSettings);
+
+  return (
+    <PanelSection title="Brush">
+      <p className="text-xs text-muted-foreground">
+        Drag on the canvas to paint on the selected image layer. With no image selected, a new
+        drawing layer is made.
+      </p>
+      <ColorField
+        label="Color"
+        value={settings.brushColor}
+        onChange={(value) => setToolSettings({ brushColor: value })}
+      />
+      <SliderRow
+        label="Size"
+        value={settings.brushSize}
+        min={1}
+        max={300}
+        format={(value) => `${Math.round(value)} px`}
+        onChange={(value) => setToolSettings({ brushSize: value })}
+      />
+      <SliderRow
+        label="Softness"
+        value={settings.brushSoftness}
+        min={0}
+        max={100}
+        format={(value) => `${Math.round(value)}%`}
+        onChange={(value) => setToolSettings({ brushSoftness: value })}
+      />
+      <SliderRow
+        label="Opacity"
+        value={settings.brushOpacity}
+        min={5}
+        max={100}
+        format={(value) => `${Math.round(value)}%`}
+        onChange={(value) => setToolSettings({ brushOpacity: value })}
+      />
+      <ActionButton onClick={() => void addDrawingLayer()}>
+        <Layers2 />
+        New drawing layer
+      </ActionButton>
     </PanelSection>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  Brush,
   Crop,
   Eraser,
   Lasso,
@@ -24,6 +25,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   { id: "lasso", label: "Lasso Cutout", icon: Lasso },
   { id: "wand", label: "Remove Background", icon: WandSparkles },
   { id: "eraser", label: "Eraser", icon: Eraser },
+  { id: "brush", label: "Brush", icon: Brush },
   { id: "adjust", label: "Adjustments & Filters", icon: SlidersHorizontal },
   { id: "text", label: "Text", icon: Type },
   { id: "shapes", label: "Shapes / Stickers", icon: Shapes },

@@ -1,9 +1,26 @@
 import { useEditorStore } from "@/store/useEditorStore";
-import type { ImageLayer, LayerBitmap, Point } from "@/types/editor";
+import {
+  DEFAULT_ADJUSTMENTS,
+  type ImageLayer,
+  type LayerBitmap,
+  type Point,
+  type Size,
+} from "@/types/editor";
 
 import { toLayerPoint } from "./geometry";
 import { createId } from "./layerFactory";
-import { cutWithPath, eraseStroke, flipBitmap, removeColor, type PixelScale } from "./pixelOps";
+import {
+  aiRequestSize,
+  applyAlphaMask,
+  createBlankBitmap,
+  cutWithPath,
+  encodeForAi,
+  eraseStroke,
+  flipBitmap,
+  paintStroke,
+  removeColor,
+  type PixelScale,
+} from "./pixelOps";
 
 /** Editor commands that change an image layer's pixels. Each is one undo step. */
 
@@ -109,5 +126,90 @@ export function flipImage(axis: "horizontal" | "vertical"): Promise<void> {
     const layer = getTargetImage();
     if (!layer) return;
     replaceBitmap(layer.id, await flipBitmap(layer.src, axis), "Flip");
+  });
+}
+
+function drawingLayer(bitmap: LayerBitmap, canvas: Size): ImageLayer {
+  return {
+    ...bitmap,
+    id: createId(),
+    kind: "image",
+    name: "Drawing",
+    x: 0,
+    y: 0,
+    width: canvas.width,
+    height: canvas.height,
+    rotation: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    adjustments: { ...DEFAULT_ADJUSTMENTS },
+    filter: "none",
+  };
+}
+
+/** Adds an empty, canvas-sized layer to paint on. */
+export function addDrawingLayer(): Promise<void> {
+  return guarded(async () => {
+    const { canvas } = useEditorStore.getState();
+    const bitmap = await createBlankBitmap(canvas);
+    useEditorStore.getState().addLayer(drawingLayer(bitmap, canvas), "Add drawing layer");
+  });
+}
+
+/** Paints along a stroke given in document points, on the selected image or a new drawing layer. */
+export function paintAlong(stroke: readonly Point[]): Promise<void> {
+  return guarded(async () => {
+    if (stroke.length === 0) return;
+    const { layers, selectedLayerId, canvas, toolSettings } = useEditorStore.getState();
+    const brush = {
+      size: toolSettings.brushSize,
+      softness: toolSettings.brushSoftness,
+      color: toolSettings.brushColor,
+      opacity: toolSettings.brushOpacity / 100,
+    };
+    const selected = layers.find((layer) => layer.id === selectedLayerId);
+    if (selected?.kind === "image" && !selected.locked) {
+      const bitmap = await paintStroke(
+        selected.src,
+        stroke.map((point) => toLayerPoint(point, selected)),
+        pixelScale(selected),
+        brush,
+      );
+      replaceBitmap(selected.id, bitmap, "Paint");
+      return;
+    }
+    const bitmap = await paintStroke(canvas, stroke, { x: 1, y: 1 }, brush);
+    useEditorStore.getState().addLayer(drawingLayer(bitmap, canvas), "Paint");
+  });
+}
+
+export type AiCutout = (input: {
+  data: { image: string; width: number; height: number };
+}) => Promise<{ ok: true; image: string } | { ok: false; error: string }>;
+
+/**
+ * Removes the background with the AI model. Only the AI result's transparency is
+ * used, as a mask over the original pixels, so the photo itself is not redrawn.
+ */
+export function removeBackgroundWithAi(cutOut: AiCutout): Promise<void> {
+  return guarded(async () => {
+    const layer = getTargetImage();
+    if (!layer) return;
+    const store = useEditorStore.getState();
+    if (store.busy) return;
+    store.setBusy("Removing background with AI…");
+    try {
+      const size = aiRequestSize({ width: layer.naturalWidth, height: layer.naturalHeight });
+      const image = await encodeForAi(layer.src, size);
+      const result = await cutOut({ data: { image, ...size } });
+      if (!result.ok) {
+        store.setNotice(result.error);
+        return;
+      }
+      replaceBitmap(layer.id, await applyAlphaMask(layer.src, result.image), "Remove background");
+    } finally {
+      useEditorStore.getState().setBusy(null);
+    }
   });
 }

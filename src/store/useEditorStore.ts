@@ -38,6 +38,7 @@ export interface EditorActions {
   toggleLayersPanel: () => void;
   selectLayer: (id: string | null) => void;
   setNotice: (notice: string | null) => void;
+  setBusy: (busy: string | null) => void;
   setSelection: (selection: Point[] | null) => void;
   setToolSettings: (settings: Partial<ToolSettings>) => void;
 
@@ -85,11 +86,16 @@ const initialState: EditorState = {
     wandContiguous: true,
     eraserSize: 60,
     eraserSoftness: 30,
+    brushSize: 24,
+    brushSoftness: 0,
+    brushOpacity: 100,
+    brushColor: "#ff4d4d",
   },
   layersPanelOpen: true,
   past: [],
   future: [],
   notice: null,
+  busy: null,
 };
 
 /** Tools that work on an image layer's pixels or settings. */
@@ -169,6 +175,7 @@ export const useEditorStore = create<EditorStore>()((set) => ({
   toggleLayersPanel: () => set((state) => ({ layersPanelOpen: !state.layersPanelOpen })),
   selectLayer: (id) => set({ selectedLayerId: id }),
   setNotice: (notice) => set({ notice }),
+  setBusy: (busy) => set({ busy }),
   setSelection: (selection) => set({ selection }),
   setToolSettings: (settings) =>
     set((state) => ({ toolSettings: { ...state.toolSettings, ...settings } })),

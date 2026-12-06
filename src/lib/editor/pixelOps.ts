@@ -1,4 +1,4 @@
-import type { LayerBitmap, Point } from "@/types/editor";
+import type { LayerBitmap, Point, Size } from "@/types/editor";
 
 import { borderPixels, removeColorFromPixels, type RemoveColorOptions, type Rgb } from "./floodFill";
 import { loadImageElement } from "./imageFiles";
@@ -120,6 +120,77 @@ export async function eraseStroke(
   });
   context.globalCompositeOperation = "destination-out";
   context.drawImage(mask, 0, 0);
+  return saveBitmap(canvas);
+}
+
+/** Paints a brush stroke. `source` is the bitmap to paint on, or the size of a new empty one. */
+export async function paintStroke(
+  source: string | Size,
+  stroke: readonly Point[],
+  scale: PixelScale,
+  options: { size: number; softness: number; color: string; opacity: number },
+): Promise<LayerBitmap> {
+  const { canvas, context } =
+    typeof source === "string"
+      ? await openBitmap(source)
+      : createSurface(Math.round(source.width), Math.round(source.height));
+  const blurUnits = (options.size * options.softness) / 200;
+  const mask = drawMask(canvas.width, canvas.height, scale, blurUnits * scale.x * 2, (m) => {
+    m.lineCap = "round";
+    m.lineJoin = "round";
+    m.lineWidth = Math.max(1, options.size - blurUnits);
+    tracePath(m, stroke);
+    const first = stroke[0];
+    if (stroke.length === 1 && first) m.lineTo(first.x, first.y);
+    m.stroke();
+  });
+  // Tint the stroke's shape with the brush color.
+  const tint = mask.getContext("2d");
+  if (tint) {
+    tint.setTransform(1, 0, 0, 1, 0, 0);
+    tint.shadowColor = "transparent";
+    tint.globalCompositeOperation = "source-in";
+    tint.fillStyle = options.color;
+    tint.fillRect(0, 0, mask.width, mask.height);
+  }
+  context.globalAlpha = options.opacity;
+  context.drawImage(mask, 0, 0);
+  return saveBitmap(canvas);
+}
+
+export function createBlankBitmap(size: Size): Promise<LayerBitmap> {
+  return saveBitmap(createSurface(Math.round(size.width), Math.round(size.height)).canvas);
+}
+
+const AI_TARGET_PIXELS = 1_000_000;
+const AI_MIN_PIXELS = 655_360;
+
+/** A size close to the image's shape that the AI model accepts: edges in steps of 16, at most 3:1. */
+export function aiRequestSize(image: Size): Size {
+  const aspect = Math.min(3, Math.max(1 / 3, image.width / image.height));
+  let width = Math.round(Math.sqrt(AI_TARGET_PIXELS * aspect) / 16) * 16;
+  let height = Math.round(width / aspect / 16) * 16;
+  while (width * height < AI_MIN_PIXELS) {
+    width += 16;
+    height = Math.round(width / aspect / 16) * 16;
+  }
+  return { width, height };
+}
+
+/** The bitmap as a PNG data URL scaled to `size`, for sending to the AI model. */
+export async function encodeForAi(src: string, size: Size): Promise<string> {
+  const image = await loadImageElement(src);
+  const { canvas, context } = createSurface(size.width, size.height);
+  context.drawImage(image, 0, 0, size.width, size.height);
+  return canvas.toDataURL("image/png");
+}
+
+/** Keeps only the parts of the bitmap that are opaque in `maskSrc` (stretched to fit). */
+export async function applyAlphaMask(src: string, maskSrc: string): Promise<LayerBitmap> {
+  const { canvas, context } = await openBitmap(src);
+  const mask = await loadImageElement(maskSrc);
+  context.globalCompositeOperation = "destination-in";
+  context.drawImage(mask, 0, 0, canvas.width, canvas.height);
   return saveBitmap(canvas);
 }
 

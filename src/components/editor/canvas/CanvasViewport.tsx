@@ -6,7 +6,7 @@ import { Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva
 import { useImageElement } from "@/hooks/useImageElement";
 import { isTypingTarget } from "@/hooks/useEditorShortcuts";
 import { isOverflowing } from "@/lib/editor/geometry";
-import { eraseAlong, removeBackground } from "@/lib/editor/imageActions";
+import { eraseAlong, paintAlong, removeBackground } from "@/lib/editor/imageActions";
 import { importImageFile } from "@/lib/editor/importImage";
 import { createTextLayer } from "@/lib/editor/layerFactory";
 import { registerContentLayer } from "@/lib/editor/stageRegistry";
@@ -29,15 +29,17 @@ const TEXT_ANCHORS = [
   "middle-right",
 ];
 
-type DrawTool = "lasso" | "eraser" | "wand";
+type DrawTool = "lasso" | "eraser" | "brush" | "wand";
 
 function asDrawTool(tool: ToolId): DrawTool | null {
-  return tool === "lasso" || tool === "eraser" || tool === "wand" ? tool : null;
+  return tool === "lasso" || tool === "eraser" || tool === "brush" || tool === "wand"
+    ? tool
+    : null;
 }
 
 /** A lasso outline or eraser stroke being drawn, in document px. */
 interface Stroke {
-  tool: "lasso" | "eraser";
+  tool: "lasso" | "eraser" | "brush";
   points: Point[];
 }
 
@@ -72,6 +74,7 @@ export function CanvasViewport() {
   const [stroke, setStroke] = useState<Stroke | null>(null);
   const selection = useEditorStore((state) => state.selection);
   const eraserSize = useEditorStore((state) => state.toolSettings.eraserSize);
+  const brush = useEditorStore((state) => state.toolSettings);
 
   const canvas = useEditorStore((state) => state.canvas);
   const layers = useEditorStore((state) => state.layers);
@@ -198,6 +201,10 @@ export function CanvasViewport() {
         useEditorStore
           .getState()
           .setSelection(gesture.points.length >= 3 ? gesture.points : null);
+        return;
+      }
+      if (gesture.draws === "brush") {
+        void paintAlong(gesture.points).finally(() => setStroke(null));
         return;
       }
       if (gesture.draws === "eraser") {
@@ -386,6 +393,21 @@ export function CanvasViewport() {
               ignoreStroke
             />
             {cropping && <CropOverlay theme={theme} />}
+            {stroke?.tool === "brush" && (
+              <Line
+                points={
+                  stroke.points.length === 1
+                    ? flatten([...stroke.points, ...stroke.points])
+                    : flatten(stroke.points)
+                }
+                stroke={brush.brushColor}
+                opacity={brush.brushOpacity / 100}
+                strokeWidth={brush.brushSize}
+                lineCap="round"
+                lineJoin="round"
+                listening={false}
+              />
+            )}
             {stroke?.tool === "eraser" && (
               <Line
                 points={

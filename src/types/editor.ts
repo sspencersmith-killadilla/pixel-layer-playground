@@ -18,6 +18,7 @@ export type ToolId =
   | "lasso"
   | "wand"
   | "eraser"
+  | "brush"
   | "adjust"
   | "text"
   | "shapes";
@@ -125,6 +126,13 @@ export interface ToolSettings {
   eraserSize: number;
   /** 0..100: how soft the eraser edge is */
   eraserSoftness: number;
+  /** Brush diameter in document px */
+  brushSize: number;
+  /** 0..100: how soft the brush edge is */
+  brushSoftness: number;
+  /** 0..100 */
+  brushOpacity: number;
+  brushColor: string;
 }
 
 /** Everything undo/redo restores. `label` names the change that followed it. */
@@ -156,6 +164,8 @@ export interface EditorState {
   past: HistorySnapshot[];
   future: HistorySnapshot[];
   notice: string | null;
+  /** What the editor is working on (shown over the canvas), or null when idle. */
+  busy: string | null;
 }
 
 export const DEFAULT_ADJUSTMENTS: Adjustments = {

@@ -5,7 +5,7 @@ import { selectSelectedLayer, useEditorStore } from "@/store/useEditorStore";
 import type { Layer } from "@/types/editor";
 
 import { PanelSection } from "./controls";
-import { EraserSection, LassoSection, WandSection } from "./inspector/CutoutSections";
+import { BrushSection, EraserSection, LassoSection, WandSection } from "./inspector/CutoutSections";
 import { CropSection } from "./inspector/CropSection";
 import { DocumentSection } from "./inspector/DocumentSection";
 import { ImageAdjustSection } from "./inspector/ImageAdjustSection";
@@ -57,6 +57,8 @@ function ToolContent() {
   switch (activeTool) {
     case "crop":
       return <CropSection />;
+    case "brush":
+      return <BrushSection />;
     case "lasso":
     case "wand":
     case "eraser":

@@ -14,6 +14,7 @@ const SLIDERS: readonly { key: keyof Adjustments; label: string; min: number; ma
   { key: "brightness", label: "Brightness", min: -100, max: 100 },
   { key: "contrast", label: "Contrast", min: -100, max: 100 },
   { key: "saturation", label: "Saturation", min: -100, max: 100 },
+  { key: "hue", label: "Hue", min: -180, max: 180 },
   { key: "blur", label: "Blur", min: 0, max: 40 },
 ];
 
@@ -22,6 +23,10 @@ const PRESETS: readonly { id: FilterPreset; label: string }[] = [
   { id: "grayscale", label: "B&W" },
   { id: "sepia", label: "Sepia" },
   { id: "invert", label: "Invert" },
+  { id: "pixelate", label: "Pixelate" },
+  { id: "posterize", label: "Posterize" },
+  { id: "solarize", label: "Solarize" },
+  { id: "emboss", label: "Emboss" },
 ];
 
 export function ImageAdjustSection({ layer }: { layer: ImageLayer }) {

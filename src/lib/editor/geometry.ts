@@ -94,3 +94,33 @@ export function shiftLayersForCrop(layers: Layer[], rect: Rect): Layer[] {
 export function isOverflowing(canvas: Size, viewport: Size, scale: number): boolean {
   return canvas.width * scale > viewport.width || canvas.height * scale > viewport.height;
 }
+
+type Placement = Pick<Layer, "x" | "y" | "rotation">;
+
+function rotate(point: Point, degrees: number): Point {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
+}
+
+/** A document point in the layer's own unrotated space, measured from its top-left corner. */
+export function toLayerPoint(point: Point, layer: Placement): Point {
+  return rotate({ x: point.x - layer.x, y: point.y - layer.y }, -layer.rotation);
+}
+
+/** Position and rotation after turning the layer by `delta` degrees around its center. */
+export function rotateAroundCenter(
+  layer: Placement & Size,
+  delta: number,
+): { x: number; y: number; rotation: number } {
+  const half = { x: layer.width / 2, y: layer.height / 2 };
+  const before = rotate(half, layer.rotation);
+  const rotation = layer.rotation + delta;
+  const after = rotate(half, rotation);
+  return {
+    x: layer.x + before.x - after.x,
+    y: layer.y + before.y - after.y,
+    rotation: ((((rotation + 180) % 360) + 360) % 360) - 180,
+  };
+}

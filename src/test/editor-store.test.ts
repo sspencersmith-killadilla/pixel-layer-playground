@@ -85,3 +85,34 @@ describe("crop", () => {
     expect(useEditorStore.getState().canvas).toEqual(DEFAULT_CANVAS);
   });
 });
+
+describe("pixel tools", () => {
+  it("maps a document point into a rotated layer's own space", async () => {
+    const { toLayerPoint } = await import("@/lib/editor/geometry");
+    const point = toLayerPoint({ x: 100, y: 150 }, { x: 100, y: 100, rotation: 90 });
+    expect(point.x).toBeCloseTo(50);
+    expect(point.y).toBeCloseTo(0);
+  });
+
+  it("removes a plain background from the edges and keeps the subject", async () => {
+    const { borderPixels, removeColorFromPixels } = await import("@/lib/editor/floodFill");
+    // 3x3 white image with a red center pixel
+    const data = new Uint8ClampedArray(9 * 4).fill(255);
+    data.set([255, 0, 0, 255], 4 * 4);
+    const removed = removeColorFromPixels(data, 3, 3, borderPixels(3, 3), [255, 255, 255], {
+      tolerance: 10,
+      contiguous: true,
+    });
+    expect(removed).toBe(8);
+    expect(data[3]).toBe(0);
+    expect(data[4 * 4 + 3]).toBe(255);
+  });
+
+  it("keeps a rotated layer's center in place when turning it 90 degrees", async () => {
+    const { rotateAroundCenter } = await import("@/lib/editor/geometry");
+    const next = rotateAroundCenter({ x: 0, y: 0, width: 200, height: 100, rotation: 0 }, 90);
+    expect(next.rotation).toBe(90);
+    expect(next.x).toBeCloseTo(150);
+    expect(next.y).toBeCloseTo(-50);
+  });
+});

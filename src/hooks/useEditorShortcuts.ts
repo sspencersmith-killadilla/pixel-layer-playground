@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { applyLasso } from "@/lib/editor/imageActions";
 import { useEditorStore } from "@/store/useEditorStore";
 
 export function isTypingTarget(target: EventTarget | null): boolean {
@@ -28,12 +29,16 @@ export function useEditorShortcuts(): void {
       } else if (modifier && key === "y") {
         event.preventDefault();
         store.redo();
+      } else if ((key === "delete" || key === "backspace") && store.selection) {
+        event.preventDefault();
+        void applyLasso("erase");
       } else if ((key === "delete" || key === "backspace") && store.selectedLayerId) {
         if (store.activeTool === "crop") return;
         event.preventDefault();
         store.removeLayer(store.selectedLayerId);
       } else if (key === "escape") {
-        if (store.activeTool === "crop") store.setActiveTool("select");
+        if (store.selection) store.setSelection(null);
+        else if (store.activeTool === "crop") store.setActiveTool("select");
         else store.selectLayer(null);
       }
     };

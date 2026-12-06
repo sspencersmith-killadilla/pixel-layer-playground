@@ -5,6 +5,7 @@ import { selectSelectedLayer, useEditorStore } from "@/store/useEditorStore";
 import type { Layer } from "@/types/editor";
 
 import { PanelSection } from "./controls";
+import { EraserSection, LassoSection, WandSection } from "./inspector/CutoutSections";
 import { CropSection } from "./inspector/CropSection";
 import { DocumentSection } from "./inspector/DocumentSection";
 import { ImageAdjustSection } from "./inspector/ImageAdjustSection";
@@ -56,6 +57,14 @@ function ToolContent() {
   switch (activeTool) {
     case "crop":
       return <CropSection />;
+    case "lasso":
+    case "wand":
+    case "eraser":
+      if (layer?.kind !== "image") {
+        return <Hint>Select an image layer to cut out, erase or remove its background.</Hint>;
+      }
+      if (activeTool === "lasso") return <LassoSection />;
+      return activeTool === "wand" ? <WandSection /> : <EraserSection />;
     case "adjust":
       return layer?.kind === "image" ? (
         <ImageAdjustSection layer={layer} />

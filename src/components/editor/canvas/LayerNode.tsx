@@ -13,15 +13,19 @@ type Filter = (typeof Konva.Filters)[keyof typeof Konva.Filters];
 
 /** Konva's built-in filters for the layer's settings; empty when nothing is applied. */
 function buildFilters(layer: ImageLayer): Filter[] {
-  const { brightness, contrast, saturation, blur } = layer.adjustments;
+  const { brightness, contrast, saturation, hue, blur } = layer.adjustments;
   const filters: Filter[] = [];
   if (brightness !== 0) filters.push(Konva.Filters.Brightness);
   if (contrast !== 0) filters.push(Konva.Filters.Contrast);
-  if (saturation !== 0) filters.push(Konva.Filters.HSL);
+  if (saturation !== 0 || hue !== 0) filters.push(Konva.Filters.HSL);
   if (blur > 0) filters.push(Konva.Filters.Blur);
   if (layer.filter === "grayscale") filters.push(Konva.Filters.Grayscale);
   if (layer.filter === "sepia") filters.push(Konva.Filters.Sepia);
   if (layer.filter === "invert") filters.push(Konva.Filters.Invert);
+  if (layer.filter === "pixelate") filters.push(Konva.Filters.Pixelate);
+  if (layer.filter === "posterize") filters.push(Konva.Filters.Posterize);
+  if (layer.filter === "solarize") filters.push(Konva.Filters.Solarize);
+  if (layer.filter === "emboss") filters.push(Konva.Filters.Emboss);
   return filters;
 }
 
@@ -56,7 +60,13 @@ function ImageContent({ layer }: { layer: ImageLayer }) {
       brightness={1 + adjustments.brightness / 100}
       contrast={adjustments.contrast * 0.6}
       saturation={adjustments.saturation / 50}
+      hue={adjustments.hue}
       blurRadius={adjustments.blur}
+      pixelSize={10}
+      levels={0.35}
+      embossStrength={0.6}
+      embossWhiteLevel={0.5}
+      embossDirection="top-left"
     />
   );
 }

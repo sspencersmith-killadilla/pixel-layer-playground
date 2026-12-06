@@ -1,7 +1,11 @@
+import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from "lucide-react";
+
+import { rotateAroundCenter } from "@/lib/editor/geometry";
+import { flipImage } from "@/lib/editor/imageActions";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { Layer } from "@/types/editor";
 
-import { NumberField, PanelSection, SliderRow } from "../controls";
+import { IconButton, NumberField, PanelSection, SliderRow } from "../controls";
 
 type NumericField = "x" | "y" | "width" | "height" | "rotation";
 
@@ -16,6 +20,11 @@ export function TransformSection({ layer }: { layer: Layer }) {
       coalesce: `transform:${layer.id}:${field}`,
     });
   };
+
+  const turn = (delta: number) =>
+    updateLayer(layer.id, (current) => ({ ...current, ...rotateAroundCenter(current, delta) }), {
+      label: "Rotate",
+    });
 
   return (
     <PanelSection title="Layout">
@@ -52,6 +61,25 @@ export function TransformSection({ layer }: { layer: Layer }) {
             value={layer.rotation}
             onChange={(v) => setField("rotation", v)}
           />
+        )}
+      </div>
+      <div className="flex items-center gap-0.5">
+        <IconButton label="Rotate left 90°" onClick={() => turn(-90)}>
+          <RotateCcw />
+        </IconButton>
+        <IconButton label="Rotate right 90°" onClick={() => turn(90)}>
+          <RotateCw />
+        </IconButton>
+        {layer.kind === "image" && (
+          <>
+            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+            <IconButton label="Flip horizontal" onClick={() => void flipImage("horizontal")}>
+              <FlipHorizontal2 />
+            </IconButton>
+            <IconButton label="Flip vertical" onClick={() => void flipImage("vertical")}>
+              <FlipVertical2 />
+            </IconButton>
+          </>
         )}
       </div>
       <SliderRow

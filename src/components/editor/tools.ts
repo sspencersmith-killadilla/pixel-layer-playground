@@ -1,4 +1,14 @@
-import { Crop, MousePointer2, Shapes, SlidersHorizontal, Type, type LucideIcon } from "lucide-react";
+import {
+  Crop,
+  Eraser,
+  Lasso,
+  MousePointer2,
+  Shapes,
+  SlidersHorizontal,
+  Type,
+  WandSparkles,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { ToolId } from "@/types/editor";
 
@@ -11,6 +21,9 @@ export interface ToolDefinition {
 export const TOOLS: readonly ToolDefinition[] = [
   { id: "select", label: "Select / Move", icon: MousePointer2 },
   { id: "crop", label: "Crop", icon: Crop },
+  { id: "lasso", label: "Lasso Cutout", icon: Lasso },
+  { id: "wand", label: "Remove Background", icon: WandSparkles },
+  { id: "eraser", label: "Eraser", icon: Eraser },
   { id: "adjust", label: "Adjustments & Filters", icon: SlidersHorizontal },
   { id: "text", label: "Text", icon: Type },
   { id: "shapes", label: "Shapes / Stickers", icon: Shapes },

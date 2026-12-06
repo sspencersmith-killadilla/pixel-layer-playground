@@ -18,6 +18,7 @@ import type {
   Rect,
   Size,
   ToolId,
+  ToolSettings,
 } from "@/types/editor";
 
 export const DEFAULT_CANVAS: Size = { width: 1280, height: 800 };
@@ -37,6 +38,8 @@ export interface EditorActions {
   toggleLayersPanel: () => void;
   selectLayer: (id: string | null) => void;
   setNotice: (notice: string | null) => void;
+  setSelection: (selection: Point[] | null) => void;
+  setToolSettings: (settings: Partial<ToolSettings>) => void;
 
   setViewportSize: (size: Size) => void;
   setStagePosition: (position: Point) => void;
@@ -75,11 +78,22 @@ const initialState: EditorState = {
   zoomMode: "fit",
   viewport: { width: 0, height: 0 },
   cropRect: null,
+  selection: null,
+  toolSettings: {
+    lassoFeather: 0,
+    wandTolerance: 20,
+    wandContiguous: true,
+    eraserSize: 60,
+    eraserSoftness: 30,
+  },
   layersPanelOpen: true,
   past: [],
   future: [],
   notice: null,
 };
+
+/** Tools that work on an image layer's pixels or settings. */
+const IMAGE_TOOLS: readonly ToolId[] = ["adjust", "lasso", "wand", "eraser"];
 
 let lastCoalesce: { key: string; at: number } | null = null;
 
@@ -141,19 +155,23 @@ export const useEditorStore = create<EditorStore>()((set) => ({
       const topImage = [...state.layers].reverse().find((layer) => layer.kind === "image");
       const selected = state.layers.find((layer) => layer.id === state.selectedLayerId);
       const selectedLayerId =
-        tool === "adjust" && selected?.kind !== "image" && topImage
+        IMAGE_TOOLS.includes(tool) && selected?.kind !== "image" && topImage
           ? topImage.id
           : state.selectedLayerId;
       return {
         activeTool: tool,
         selectedLayerId,
         cropRect: tool === "crop" ? fullCanvasRect(state.canvas) : null,
+        selection: tool === "lasso" ? state.selection : null,
       };
     }),
 
   toggleLayersPanel: () => set((state) => ({ layersPanelOpen: !state.layersPanelOpen })),
   selectLayer: (id) => set({ selectedLayerId: id }),
   setNotice: (notice) => set({ notice }),
+  setSelection: (selection) => set({ selection }),
+  setToolSettings: (settings) =>
+    set((state) => ({ toolSettings: { ...state.toolSettings, ...settings } })),
 
   setViewportSize: (size) =>
     set((state) => {

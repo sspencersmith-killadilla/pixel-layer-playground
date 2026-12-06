@@ -12,7 +12,15 @@ export interface Size {
 
 export interface Rect extends Point, Size {}
 
-export type ToolId = "select" | "crop" | "adjust" | "text" | "shapes";
+export type ToolId =
+  | "select"
+  | "crop"
+  | "lasso"
+  | "wand"
+  | "eraser"
+  | "adjust"
+  | "text"
+  | "shapes";
 
 /** "fit" keeps the canvas fitted as the viewport resizes; "custom" is user-chosen. */
 export type ZoomMode = "fit" | "custom";
@@ -24,11 +32,21 @@ export interface Adjustments {
   contrast: number;
   /** -100..100, 0 is unchanged */
   saturation: number;
+  /** -180..180 degrees, 0 is unchanged */
+  hue: number;
   /** blur radius in px, 0 is off */
   blur: number;
 }
 
-export type FilterPreset = "none" | "grayscale" | "sepia" | "invert";
+export type FilterPreset =
+  | "none"
+  | "grayscale"
+  | "sepia"
+  | "invert"
+  | "pixelate"
+  | "posterize"
+  | "solarize"
+  | "emboss";
 
 interface LayerBase {
   id: string;
@@ -88,6 +106,27 @@ export interface LoadedImage {
   naturalHeight: number;
 }
 
+/** The pixels of an image layer after an edit such as a cutout or erase. */
+export interface LayerBitmap {
+  src: string;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
+/** Options of the pixel tools. Not part of undo history. */
+export interface ToolSettings {
+  /** Soft edge of lasso cutouts, in document px */
+  lassoFeather: number;
+  /** 0..100: how different a color may be and still be removed */
+  wandTolerance: number;
+  /** Remove only areas connected to the clicked point */
+  wandContiguous: boolean;
+  /** Eraser diameter in document px */
+  eraserSize: number;
+  /** 0..100: how soft the eraser edge is */
+  eraserSoftness: number;
+}
+
 /** Everything undo/redo restores. `label` names the change that followed it. */
 export interface HistorySnapshot {
   label: string;
@@ -110,6 +149,9 @@ export interface EditorState {
   viewport: Size;
   /** Pending crop area in document px; only set while the crop tool is active. */
   cropRect: Rect | null;
+  /** Closed lasso outline in document px, or null when nothing is selected. */
+  selection: Point[] | null;
+  toolSettings: ToolSettings;
   layersPanelOpen: boolean;
   past: HistorySnapshot[];
   future: HistorySnapshot[];
@@ -120,5 +162,6 @@ export const DEFAULT_ADJUSTMENTS: Adjustments = {
   brightness: 0,
   contrast: 0,
   saturation: 0,
+  hue: 0,
   blur: 0,
 };

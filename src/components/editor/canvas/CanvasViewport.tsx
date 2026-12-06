@@ -1,17 +1,18 @@
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Layer as KonvaLayer, Rect, Stage, Transformer } from "react-konva";
+import { Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva";
 
 import { useImageElement } from "@/hooks/useImageElement";
 import { isTypingTarget } from "@/hooks/useEditorShortcuts";
 import { isOverflowing } from "@/lib/editor/geometry";
+import { eraseAlong, removeBackground } from "@/lib/editor/imageActions";
 import { importImageFile } from "@/lib/editor/importImage";
 import { createTextLayer } from "@/lib/editor/layerFactory";
 import { registerContentLayer } from "@/lib/editor/stageRegistry";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/useEditorStore";
-import type { Point } from "@/types/editor";
+import type { Point, ToolId } from "@/types/editor";
 
 import { createCheckerTileUrl, readCanvasTheme } from "./canvasTheme";
 import { CropOverlay } from "./CropOverlay";
@@ -28,6 +29,22 @@ const TEXT_ANCHORS = [
   "middle-right",
 ];
 
+type DrawTool = "lasso" | "eraser" | "wand";
+
+function asDrawTool(tool: ToolId): DrawTool | null {
+  return tool === "lasso" || tool === "eraser" || tool === "wand" ? tool : null;
+}
+
+/** A lasso outline or eraser stroke being drawn, in document px. */
+interface Stroke {
+  tool: "lasso" | "eraser";
+  points: Point[];
+}
+
+function flatten(points: readonly Point[]): number[] {
+  return points.flatMap((point) => [point.x, point.y]);
+}
+
 interface Gesture {
   pointerId: number;
   start: Point;
@@ -36,6 +53,9 @@ interface Gesture {
   pans: boolean;
   /** A click (no drag) acts on the empty canvas */
   clicksCanvas: boolean;
+  /** The pixel tool this drag draws with, if any */
+  draws: DrawTool | null;
+  points: Point[];
   moved: boolean;
 }
 
@@ -49,6 +69,9 @@ export function CanvasViewport() {
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [panning, setPanning] = useState(false);
   const [dropActive, setDropActive] = useState(false);
+  const [stroke, setStroke] = useState<Stroke | null>(null);
+  const selection = useEditorStore((state) => state.selection);
+  const eraserSize = useEditorStore((state) => state.toolSettings.eraserSize);
 
   const canvas = useEditorStore((state) => state.canvas);
   const layers = useEditorStore((state) => state.layers);
@@ -63,9 +86,11 @@ export function CanvasViewport() {
 
   const selectedLayer = layers.find((layer) => layer.id === selectedLayerId);
   const cropping = activeTool === "crop";
-  const layersInteractive = !cropping && !spaceHeld;
+  const drawTool = asDrawTool(activeTool);
+  const layersInteractive = !cropping && !spaceHeld && drawTool === null;
   const showTransformer =
-    !cropping && selectedLayer !== undefined && selectedLayer.visible && !selectedLayer.locked;
+    !cropping &&
+    drawTool === null && selectedLayer !== undefined && selectedLayer.visible && !selectedLayer.locked;
   const canPanByDrag = isOverflowing(canvas, viewport, stageScale);
 
   // Track the viewport size so the stage always fills it.
@@ -132,9 +157,23 @@ export function CanvasViewport() {
   // Pan drags and clicks on the empty canvas finish on the window, so they survive
   // the pointer leaving the viewport.
   useEffect(() => {
+    const toDocument = (event: PointerEvent): Point => {
+      const store = useEditorStore.getState();
+      const bounds = containerRef.current?.getBoundingClientRect();
+      return {
+        x: (event.clientX - (bounds?.left ?? 0) - store.stagePosition.x) / store.stageScale,
+        y: (event.clientY - (bounds?.top ?? 0) - store.stagePosition.y) / store.stageScale,
+      };
+    };
     const onMove = (event: PointerEvent) => {
       const gesture = gestureRef.current;
       if (!gesture || event.pointerId !== gesture.pointerId) return;
+      if (gesture.draws) {
+        if (gesture.draws === "wand") return;
+        gesture.points.push(toDocument(event));
+        setStroke({ tool: gesture.draws, points: [...gesture.points] });
+        return;
+      }
       const dx = event.clientX - gesture.start.x;
       const dy = event.clientY - gesture.start.y;
       if (!gesture.moved && Math.hypot(dx, dy) < CLICK_TOLERANCE) return;
@@ -150,6 +189,22 @@ export function CanvasViewport() {
       if (!gesture || event.pointerId !== gesture.pointerId) return;
       gestureRef.current = null;
       setPanning(false);
+      if (gesture.draws === "wand") {
+        void removeBackground(toDocument(event));
+        return;
+      }
+      if (gesture.draws === "lasso") {
+        setStroke(null);
+        useEditorStore
+          .getState()
+          .setSelection(gesture.points.length >= 3 ? gesture.points : null);
+        return;
+      }
+      if (gesture.draws === "eraser") {
+        // Keep the preview until the erased image is ready, so nothing flickers.
+        void eraseAlong(gesture.points).finally(() => setStroke(null));
+        return;
+      }
       if (gesture.moved || !gesture.clicksCanvas) return;
 
       const store = useEditorStore.getState();
@@ -196,6 +251,26 @@ export function CanvasViewport() {
     const stage = event.target.getStage();
     const onEmpty = event.target === stage || event.target.name() === "artboard";
     const middleButton = native.button === 1;
+    if (drawTool && !spaceHeld && native.button === 0) {
+      const store = useEditorStore.getState();
+      const bounds = containerRef.current?.getBoundingClientRect();
+      const point = {
+        x: (native.clientX - (bounds?.left ?? 0) - store.stagePosition.x) / store.stageScale,
+        y: (native.clientY - (bounds?.top ?? 0) - store.stagePosition.y) / store.stageScale,
+      };
+      gestureRef.current = {
+        pointerId: native.pointerId,
+        start: { x: native.clientX, y: native.clientY },
+        origin: store.stagePosition,
+        pans: false,
+        clicksCanvas: false,
+        draws: drawTool,
+        points: [point],
+        moved: false,
+      };
+      if (drawTool !== "wand") setStroke({ tool: drawTool, points: [point] });
+      return;
+    }
     const pans = spaceHeld || middleButton || (onEmpty && canPanByDrag);
     const clicksCanvas = onEmpty && !spaceHeld && native.button === 0;
     if (!pans && !clicksCanvas) return;
@@ -205,6 +280,8 @@ export function CanvasViewport() {
       origin: useEditorStore.getState().stagePosition,
       pans,
       clicksCanvas,
+      draws: null,
+      points: [],
       moved: false,
     };
   };
@@ -222,8 +299,10 @@ export function CanvasViewport() {
     ? "cursor-grabbing"
     : spaceHeld
       ? "cursor-grab"
-      : activeTool === "text"
-        ? "cursor-text"
+      : drawTool
+        ? "cursor-crosshair"
+        : activeTool === "text"
+          ? "cursor-text"
         : "cursor-default";
 
   return (
@@ -307,6 +386,51 @@ export function CanvasViewport() {
               ignoreStroke
             />
             {cropping && <CropOverlay theme={theme} />}
+            {stroke?.tool === "eraser" && (
+              <Line
+                points={
+                  stroke.points.length === 1
+                    ? flatten([...stroke.points, ...stroke.points])
+                    : flatten(stroke.points)
+                }
+                stroke={theme.primary}
+                opacity={0.45}
+                strokeWidth={eraserSize}
+                lineCap="round"
+                lineJoin="round"
+                listening={false}
+              />
+            )}
+            {stroke?.tool === "lasso" && (
+              <Line
+                points={flatten(stroke.points)}
+                stroke={theme.primary}
+                strokeWidth={1.5}
+                strokeScaleEnabled={false}
+                listening={false}
+              />
+            )}
+            {selection && (
+              <>
+                <Line
+                  points={flatten(selection)}
+                  closed
+                  stroke={theme.primary}
+                  strokeWidth={1.5}
+                  strokeScaleEnabled={false}
+                  listening={false}
+                />
+                <Line
+                  points={flatten(selection)}
+                  closed
+                  stroke={theme.foreground}
+                  strokeWidth={1.5}
+                  dash={[6 / stageScale, 6 / stageScale]}
+                  strokeScaleEnabled={false}
+                  listening={false}
+                />
+              </>
+            )}
           </KonvaLayer>
         </Stage>
       )}

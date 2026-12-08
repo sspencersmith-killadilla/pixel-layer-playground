@@ -135,6 +135,22 @@ export interface ToolSettings {
   brushColor: string;
 }
 
+/** The project being edited. `id` is empty until the project first needs one. */
+export interface ProjectInfo {
+  id: string;
+  name: string;
+}
+
+/** Where autosave stands for the current project. */
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+/** A document as it is stored: image layers hold an asset key in `src`, not a URL. */
+export interface StoredDocument {
+  name: string;
+  canvas: Size;
+  layers: Layer[];
+}
+
 /** Everything undo/redo restores. `label` names the change that followed it. */
 export interface HistorySnapshot {
   label: string;
@@ -144,6 +160,8 @@ export interface HistorySnapshot {
 }
 
 export interface EditorState {
+  project: ProjectInfo;
+  saveStatus: SaveStatus;
   /** Document size in px. */
   canvas: Size;
   /** Bottom-most first. */

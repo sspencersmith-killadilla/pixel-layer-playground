@@ -8,14 +8,20 @@ import {
   shiftLayersForCrop,
   zoomAround,
 } from "@/lib/editor/geometry";
-import { createImageLayer, duplicateLayer as cloneLayer } from "@/lib/editor/layerFactory";
+import {
+  createId,
+  createImageLayer,
+  duplicateLayer as cloneLayer,
+} from "@/lib/editor/layerFactory";
 import type {
   EditorState,
   HistorySnapshot,
   Layer,
   LoadedImage,
   Point,
+  ProjectInfo,
   Rect,
+  SaveStatus,
   Size,
   ToolId,
   ToolSettings,
@@ -23,6 +29,7 @@ import type {
 
 export const DEFAULT_CANVAS: Size = { width: 1280, height: 800 };
 export const HISTORY_LIMIT = 50;
+export const UNTITLED_PROJECT = "Untitled";
 /** Changes sharing a coalesce key within this window become one undo step. */
 const COALESCE_MS = 900;
 
@@ -48,7 +55,16 @@ export interface EditorActions {
   zoomTo: (scale: number, anchor?: Point) => void;
   fitToViewport: () => void;
 
-  /** Starts a new document with the image as its base layer, fitted to the canvas. */
+  renameProject: (name: string) => void;
+  setSaveStatus: (status: SaveStatus) => void;
+  /** The current project's id, created on first use. */
+  ensureProjectId: () => string;
+  /** Replaces the document with a saved project and starts a fresh history. */
+  loadProject: (project: ProjectInfo, document: { canvas: Size; layers: Layer[] }) => void;
+  /** Starts an empty project. The previous one stays in the saved projects. */
+  newProject: () => void;
+
+  /** Starts a new project with the image as its base layer, fitted to the canvas. */
   openImage: (image: LoadedImage) => void;
   /** Adds the image on top of the existing layers. */
   addImageLayer: (image: LoadedImage) => void;
@@ -70,6 +86,9 @@ export interface EditorActions {
 export type EditorStore = EditorState & EditorActions;
 
 const initialState: EditorState = {
+  // No id yet: random ids must not be created while the module loads.
+  project: { id: "", name: UNTITLED_PROJECT },
+  saveStatus: "idle",
   canvas: DEFAULT_CANVAS,
   layers: [],
   selectedLayerId: null,
@@ -153,7 +172,7 @@ function restore(state: EditorState, snapshot: HistorySnapshot): Partial<EditorS
   return { ...next, ...refit({ ...state, ...next }) };
 }
 
-export const useEditorStore = create<EditorStore>()((set) => ({
+export const useEditorStore = create<EditorStore>()((set, get) => ({
   ...initialState,
 
   setActiveTool: (tool) =>
@@ -210,11 +229,53 @@ export const useEditorStore = create<EditorStore>()((set) => ({
   fitToViewport: () =>
     set((state) => ({ zoomMode: "fit", ...refit({ ...state, zoomMode: "fit" }) })),
 
+  renameProject: (name) => set((state) => ({ project: { ...state.project, name } })),
+  setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  ensureProjectId: () => {
+    const { project } = get();
+    if (project.id) return project.id;
+    const id = createId();
+    set({ project: { ...project, id } });
+    return id;
+  },
+
+  loadProject: (project, document) =>
+    set((state) => {
+      lastCoalesce = null;
+      const next = {
+        project,
+        saveStatus: "idle" as const,
+        canvas: document.canvas,
+        layers: document.layers,
+        selectedLayerId: null,
+        activeTool: "select" as const,
+        cropRect: null,
+        selection: null,
+        past: [],
+        future: [],
+        zoomMode: "fit" as const,
+      };
+      return { ...next, ...refit({ ...state, ...next }) };
+    }),
+
+  newProject: () =>
+    get().loadProject(
+      { id: createId(), name: UNTITLED_PROJECT },
+      { canvas: DEFAULT_CANVAS, layers: [] },
+    ),
+
   openImage: (image) =>
     set((state) => {
       const layer = createImageLayer(image, state.canvas);
+      lastCoalesce = null;
       return {
-        ...record(state, { label: "Open image" }),
+        // A new project: the previous one stays in the saved projects.
+        project: { id: createId(), name: image.name },
+        saveStatus: "idle",
+        past: [],
+        future: [],
+        selection: null,
         layers: [layer],
         selectedLayerId: layer.id,
         activeTool: "select",

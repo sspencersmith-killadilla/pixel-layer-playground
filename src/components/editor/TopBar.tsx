@@ -1,14 +1,55 @@
-import { Download, ImagePlus, Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { Download, FolderOpen, ImagePlus, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import { useEditorStore } from "@/store/useEditorStore";
+import type { SaveStatus } from "@/types/editor";
 
 import { ChipButton, IconButton } from "./controls";
 import { ExportDialog } from "./ExportDialog";
 import { ImagePickerButton } from "./ImagePickerButton";
+import { ProjectsDialog } from "./ProjectsDialog";
 
 const ZOOM_PRESETS = [0.5, 1, 2] as const;
 const ZOOM_STEP = 1.25;
+
+const SAVE_LABELS: Record<SaveStatus, string> = {
+  idle: "",
+  saving: "Saving…",
+  saved: "Saved",
+  error: "Not saved",
+};
+
+function ProjectName() {
+  const name = useEditorStore((state) => state.project.name);
+  const saveStatus = useEditorStore((state) => state.saveStatus);
+  const renameProject = useEditorStore((state) => state.renameProject);
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <input
+        aria-label="Project name"
+        value={name}
+        onChange={(event) => renameProject(event.target.value)}
+        className="h-8 w-36 rounded-md border border-transparent bg-transparent px-2 text-xs text-foreground outline-hidden hover:border-border focus:border-primary"
+      />
+      <span
+        role="status"
+        aria-label="Autosave"
+        title={
+          saveStatus === "error"
+            ? "This browser could not save the project. Save a project file to keep your work."
+            : "Saved automatically in this browser"
+        }
+        className={
+          saveStatus === "error"
+            ? "w-14 text-[11px] text-destructive"
+            : "w-14 text-[11px] text-muted-foreground"
+        }
+      >
+        {SAVE_LABELS[saveStatus]}
+      </span>
+    </div>
+  );
+}
 
 function Divider() {
   return <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />;
@@ -16,6 +57,7 @@ function Divider() {
 
 export function TopBar() {
   const [exportOpen, setExportOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const undoLabel = useEditorStore((state) => state.past.at(-1)?.label);
   const redoLabel = useEditorStore((state) => state.future[0]?.label);
   const undo = useEditorStore((state) => state.undo);
@@ -32,6 +74,15 @@ export function TopBar() {
         Darkroom
       </h1>
 
+      <button
+        type="button"
+        onClick={() => setProjectsOpen(true)}
+        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <FolderOpen className="size-3.5" />
+        Projects
+      </button>
+
       <ImagePickerButton
         mode="document"
         className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
@@ -39,6 +90,8 @@ export function TopBar() {
         <ImagePlus className="size-3.5" />
         New / Open Image
       </ImagePickerButton>
+
+      <ProjectName />
 
       <Divider />
 
@@ -100,6 +153,7 @@ export function TopBar() {
       </button>
 
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <ProjectsDialog open={projectsOpen} onOpenChange={setProjectsOpen} />
     </header>
   );
 }

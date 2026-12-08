@@ -124,3 +124,33 @@ export function rotateAroundCenter(
     rotation: ((((rotation + 180) % 360) + 360) % 360) - 180,
   };
 }
+
+/** Detail of the bitmap Konva keeps for a filtered image while editing. */
+export function filterCacheRatio(detail: number): number {
+  return Math.min(2, Math.max(1, detail));
+}
+
+export const MAX_EXPORT_SIDE = 16384;
+export const MAX_EXPORT_PIXELS = 50_000_000;
+
+/** The largest export scale a canvas of this size allows. */
+export function maxExportScale(canvas: Size): number {
+  if (canvas.width <= 0 || canvas.height <= 0) return 1;
+  return Math.min(
+    MAX_EXPORT_SIDE / Math.max(canvas.width, canvas.height),
+    Math.sqrt(MAX_EXPORT_PIXELS / (canvas.width * canvas.height)),
+  );
+}
+
+/**
+ * The export scale at which the sharpest visible image layer keeps every one of
+ * its own pixels. Never below 1, and never past what a browser can render.
+ */
+export function fullResolutionScale(layers: Layer[], canvas: Size): number {
+  let scale = 1;
+  for (const layer of layers) {
+    if (layer.kind !== "image" || !layer.visible || layer.width <= 0 || layer.height <= 0) continue;
+    scale = Math.max(scale, layer.naturalWidth / layer.width, layer.naturalHeight / layer.height);
+  }
+  return Math.max(1, Math.min(scale, maxExportScale(canvas)));
+}

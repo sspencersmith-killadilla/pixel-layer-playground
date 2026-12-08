@@ -13,3 +13,6 @@ export function registerContentLayer(layer: Konva.Layer | null): void {
 export function getContentLayer(): Konva.Layer | null {
   return contentLayer;
 }
+
+/** Konva name of image nodes whose effect depends on pixel size and must not be re-rendered sharper. */
+export const FIXED_DETAIL_NAME = "fixed-detail";

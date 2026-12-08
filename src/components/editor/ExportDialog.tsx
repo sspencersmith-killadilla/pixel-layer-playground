@@ -14,6 +14,7 @@ import {
   exportDocument,
   type ExportFormat,
 } from "@/lib/editor/exportImage";
+import { fullResolutionScale } from "@/lib/editor/geometry";
 import { useEditorStore } from "@/store/useEditorStore";
 
 import { ChipButton, SliderRow } from "./controls";
@@ -24,6 +25,7 @@ const FORMATS: readonly { id: ExportFormat; label: string }[] = [
   { id: "webp", label: "WebP" },
 ];
 const SCALES = [0.5, 1, 2] as const;
+type SizeChoice = "full" | (typeof SCALES)[number];
 
 export function ExportDialog({
   open,
@@ -35,8 +37,15 @@ export function ExportDialog({
   const canvas = useEditorStore((state) => state.canvas);
   const [format, setFormat] = useState<ExportFormat>("png");
   const [quality, setQuality] = useState(90);
-  const [scale, setScale] = useState<number>(1);
-  const [filename, setFilename] = useState("darkroom-export");
+  const layers = useEditorStore((state) => state.layers);
+  // "Full size" gives every photo its own pixels back; it is the default.
+  const fullScale = fullResolutionScale(layers, canvas);
+  const hasFullSize = fullScale > 1;
+  const [choice, setChoice] = useState<SizeChoice>("full");
+  const scale = choice === "full" ? fullScale : choice;
+  const projectName = useEditorStore((state) => state.project.name);
+  const [filename, setFilename] = useState<string | null>(null);
+  const shownName = filename ?? projectName;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +57,7 @@ export function ExportDialog({
     setError(null);
     try {
       const blob = await exportDocument({ format, quality: quality / 100, scale });
-      const name = filename.trim() || "darkroom-export";
+      const name = shownName.trim() || "darkroom-export";
       downloadBlob(blob, `${name}.${EXPORT_EXTENSIONS[format]}`);
       onOpenChange(false);
     } catch (cause) {
@@ -70,7 +79,7 @@ export function ExportDialog({
           <label className="block space-y-1.5 text-xs">
             <span className="text-foreground">File name</span>
             <input
-              value={filename}
+              value={shownName}
               onChange={(event) => setFilename(event.target.value)}
               className="h-8 w-full rounded-md border border-border bg-muted px-2 text-foreground outline-hidden focus:border-primary"
             />
@@ -94,13 +103,22 @@ export function ExportDialog({
 
           <div className="space-y-1.5 text-xs">
             <span className="text-foreground">Size</span>
-            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Size">
+            <div className="flex gap-1.5" role="group" aria-label="Size">
+              {hasFullSize && (
+                <ChipButton
+                  active={choice === "full"}
+                  className="flex-1 border-border"
+                  onClick={() => setChoice("full")}
+                >
+                  Full size
+                </ChipButton>
+              )}
               {SCALES.map((option) => (
                 <ChipButton
                   key={option}
-                  active={scale === option}
-                  className="border-border"
-                  onClick={() => setScale(option)}
+                  active={choice === option || (!hasFullSize && choice === "full" && option === 1)}
+                  className="flex-1 border-border"
+                  onClick={() => setChoice(option)}
                 >
                   {option}×
                 </ChipButton>
@@ -122,7 +140,9 @@ export function ExportDialog({
           <p className="font-mono text-xs text-muted-foreground">
             {width} × {height} px
             {format === "jpeg" && " · transparent areas become white"}
+            {format !== "jpeg" && " · transparent areas stay transparent"}
           </p>
+          <p className="text-xs text-muted-foreground">Free, with no watermark.</p>
           {error && (
             <p role="alert" className="text-xs text-destructive">
               {error}

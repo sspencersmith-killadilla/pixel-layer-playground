@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { Ellipse, Group, Image as KonvaImage, Line, Rect, Text } from "react-konva";
 
 import { useImageElement } from "@/hooks/useImageElement";
+import { filterCacheRatio } from "@/lib/editor/geometry";
+import { FIXED_DETAIL_NAME } from "@/lib/editor/stageRegistry";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { ImageLayer, Layer, ShapeLayer, TextLayer } from "@/types/editor";
 
@@ -42,7 +44,7 @@ function ImageContent({ layer }: { layer: ImageLayer }) {
     if (!node || !image) return;
     if (filtered) {
       const detail = layer.width > 0 ? layer.naturalWidth / layer.width : 1;
-      node.cache({ pixelRatio: Math.min(2, Math.max(1, detail)) });
+      node.cache({ pixelRatio: filterCacheRatio(detail) });
     } else {
       node.clearCache();
     }
@@ -54,6 +56,7 @@ function ImageContent({ layer }: { layer: ImageLayer }) {
     <KonvaImage
       ref={nodeRef}
       image={image}
+      name={layer.filter === "emboss" ? FIXED_DETAIL_NAME : "image"}
       width={layer.width}
       height={layer.height}
       filters={filters}

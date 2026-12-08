@@ -2,6 +2,7 @@ import { ImagePlus } from "lucide-react";
 import { useEffect } from "react";
 
 import { useEditorShortcuts } from "@/hooks/useEditorShortcuts";
+import { useProjectAutosave } from "@/hooks/useProjectAutosave";
 import { useEditorStore } from "@/store/useEditorStore";
 
 import { CanvasViewport } from "./canvas/CanvasViewport";
@@ -25,6 +26,9 @@ function EmptyState() {
           <ImagePlus className="size-3.5" />
           Choose image
         </ImagePickerButton>
+        <p className="mt-4 text-[11px] text-muted-foreground">
+          Free: full-size export, no watermark, no account. Your work saves itself in this browser.
+        </p>
       </div>
     </div>
   );
@@ -79,6 +83,7 @@ function Notice() {
 
 export default function EditorApp() {
   useEditorShortcuts();
+  useProjectAutosave();
   // The brush can start on an empty canvas, so the prompt must not cover it.
   const isEmpty = useEditorStore(
     (state) => state.layers.length === 0 && state.activeTool !== "brush",

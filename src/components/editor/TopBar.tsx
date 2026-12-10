@@ -1,6 +1,7 @@
 import { Download, FolderOpen, ImagePlus, Minus, Plus, Redo2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
+import darkroomLogo from "@/assets/darkroom-logo.png.asset.json";
 import { useEditorStore } from "@/store/useEditorStore";
 import type { SaveStatus } from "@/types/editor";
 
@@ -70,9 +71,13 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-3">
-      <h1 className="mr-2 shrink-0 text-sm font-semibold tracking-tight text-foreground">
-        Darkroom
-      </h1>
+      <div className="mr-3 flex shrink-0 items-center gap-2.5" aria-label="Darkroom by CivicPlexus">
+        <img src={darkroomLogo.url} alt="" width={32} height={32} className="size-8 object-contain" />
+        <div>
+          <h1 className="font-display text-sm font-bold leading-4 text-foreground">Darkroom</h1>
+          <p className="mt-0.5 text-[9px] leading-3 text-muted-foreground">by CivicPlexus</p>
+        </div>
+      </div>
 
       <button
         type="button"

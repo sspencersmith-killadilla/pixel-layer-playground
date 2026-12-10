@@ -30,8 +30,11 @@
  */
 
 @theme inline {
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-accent: var(--brand-accent);
   --color-checker-a: var(--checker-a);
   --color-checker-b: var(--checker-b);
   --color-scrim: var(--scrim);
@@ -78,44 +81,48 @@
 }
 
 :root {
-  /* Dark studio palette: the editor is dark-only, so these are the only values. */
+  /* CivicPlexus identity, adapted to a dark photo-editing studio. */
   color-scheme: dark;
   --radius: 0.5rem;
-  --background: oklch(0.187 0.006 271.1); /* outer frame */
-  --foreground: oklch(0.931 0.006 264.5);
-  --card: oklch(0.226 0.008 264.4); /* panels */
-  --card-foreground: oklch(0.931 0.006 264.5);
-  --popover: oklch(0.226 0.008 264.4);
-  --popover-foreground: oklch(0.931 0.006 264.5);
-  --primary: oklch(0.623 0.188 259.8); /* electric blue accent */
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.277 0.015 269.1);
-  --secondary-foreground: oklch(0.931 0.006 264.5);
-  --muted: oklch(0.256 0.014 267);
-  --muted-foreground: oklch(0.653 0.019 267.7);
-  --accent: oklch(0.277 0.015 269.1); /* active states */
+  --brand-primary: oklch(0.38 0.07 222);
+  --brand-accent: oklch(0.6 0.13 160);
+  --gradient-brand: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+  --background: oklch(0.187 0.006 220); /* neutral charcoal workspace */
+  --foreground: oklch(0.94 0.006 190);
+  --card: oklch(0.226 0.012 220);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  /* Lift the family green for legible controls on charcoal. */
+  --primary: oklch(0.72 0.13 160);
+  --primary-foreground: oklch(0.18 0.025 222);
+  --secondary: oklch(0.277 0.023 210);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.256 0.012 220);
+  --muted-foreground: oklch(0.72 0.014 210);
+  --accent: oklch(0.3 0.035 190); /* teal active states */
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.637 0.208 25.3);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.317 0.017 266.4);
-  --input: oklch(0.317 0.017 266.4);
-  --ring: oklch(0.623 0.188 259.8);
-  --checker-a: oklch(0.256 0.014 267);
-  --checker-b: oklch(0.297 0.015 269.2);
-  --scrim: oklch(0.164 0.005 264.4 / 70%);
-  --chart-1: oklch(0.623 0.188 259.8);
+  --border: oklch(0.33 0.02 215);
+  --input: var(--border);
+  --ring: var(--primary);
+  --checker-a: oklch(0.256 0.007 220);
+  --checker-b: oklch(0.297 0.008 220);
+  --scrim: oklch(0.164 0.005 220 / 70%);
+  --chart-1: var(--brand-accent);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.226 0.008 264.4);
-  --sidebar-foreground: oklch(0.931 0.006 264.5);
-  --sidebar-primary: oklch(0.623 0.188 259.8);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.277 0.015 269.1);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.317 0.017 266.4);
-  --sidebar-ring: oklch(0.623 0.188 259.8);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -126,5 +133,16 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 30%, transparent);
   }
 }

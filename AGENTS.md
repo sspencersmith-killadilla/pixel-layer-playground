@@ -31,6 +31,7 @@ use the editor.
 
 ## Editor architecture
 
+- The header logo uses the project-owned asset pointer, and the favicon is a small raster derived from that same mark. Why: the editor and browser tab must share one identity without shipping a full-size favicon.
 - All editor state lives in `src/store/useEditorStore.ts` (zustand) with its types in `src/types/editor.ts`; components never keep document state locally. Why: undo/redo snapshots must capture every document change.
 - Every document change goes through a store action that calls `record()`, with a `coalesce` key for continuous input (sliders, typing). Why: one gesture should be one undo step.
 - Konva and react-konva are imported only under `src/components/editor/` (loaded lazily behind `<ClientOnly>` from `src/routes/index.tsx`); `src/types`, `src/store` and `src/lib/editor` use type-only Konva imports at most. Why: Konva needs the browser and must not be evaluated during SSR.
